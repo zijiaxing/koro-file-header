@@ -1,0 +1,60 @@
+{
+  "properties": {
+    "koroFileHeader.annotationStrUse": {
+      "type": "boolean",
+      "title": "使用自定义默认注释符号",
+      "description": "当语言没有内置或用户自定义映射时，使用下方注释符号。",
+      "group": "默认注释符号",
+      "default": false
+    },
+    "koroFileHeader.annotationStrHead": {
+      "type": "string",
+      "title": "默认注释起始符",
+      "description": "写入头部注释第一行的起始符。",
+      "group": "默认注释符号",
+      "default": "/*"
+    },
+    "koroFileHeader.annotationStrMiddle": {
+      "type": "string",
+      "title": "默认行前缀",
+      "description": "写入每个字段行前的默认前缀。原版 annotationStr.middle 默认为 \" * @\"。",
+      "group": "默认注释符号",
+      "default": " * @"
+    },
+    "koroFileHeader.annotationStrEnd": {
+      "type": "string",
+      "title": "默认注释结束符",
+      "description": "写入最后一个字段行之后的结束符。",
+      "group": "默认注释符号",
+      "default": " */"
+    },
+    "koroFileHeader.customLanguages": {
+      "type": "array",
+      "title": "自定义语言",
+      "description": "为语言 ID 或文件后缀指定各自的注释符号。语言 ID 和后缀匹配区分大小写。functionParams 填写参数解析语言，例如 javascript、typescript、java、python、go、c、cpp、rust、php 或 solidity。",
+      "group": "自定义语言",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "title": "语言 ID 或后缀", "default": "" },
+          "head": { "type": "string", "title": "头部注释起始符", "default": "/*" },
+          "middle": { "type": "string", "title": "字段行前缀", "default": " * " },
+          "end": { "type": "string", "title": "头部注释结束符", "default": " */" },
+          "functionHead": { "type": "string", "title": "函数注释起始符", "default": "/**" },
+          "functionMiddle": { "type": "string", "title": "函数字段行前缀", "default": " * @ " },
+          "functionEnd": { "type": "string", "title": "函数注释结束符", "default": " */" },
+          "functionParams": { "type": "string", "title": "参数解析语言", "default": "javascript" }
+        }
+      },
+      "default": []
+    },
+    "koroFileHeader.customLanguagesJson": {
+      "type": "string",
+      "title": "自定义语言 JSON",
+      "description": "可选的 JSON 对象，使用原版 configObj.language 格式，会合并并覆盖“自定义语言”，例如 {\"blade\":{\"head\":\"{{--\",\"middle\":\" * @\",\"end\":\"--}}\",\"functionParams\":\"php\"}}。",
+      "group": "自定义语言",
+      "multiline": true,
+      "default": ""
+    }
+  }
+}

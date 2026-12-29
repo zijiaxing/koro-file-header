@@ -1,0 +1,78 @@
+{
+  "properties": {
+    "koroFileHeader.openFunctionParamsCheck": {
+      "type": "boolean",
+      "title": "提取函数参数",
+      "description": "解析当前行的函数参数，并自动填写参数条目。",
+      "group": "函数注释",
+      "default": true
+    },
+    "koroFileHeader.functionWideNum": {
+      "type": "integer",
+      "title": "函数字段宽度",
+      "description": "启用对齐时函数注释字段名使用的宽度，0 表示不补空格。",
+      "group": "函数注释",
+      "default": 0
+    },
+    "koroFileHeader.functionParamAddStr": {
+      "type": "string",
+      "title": "参数类型后的附加文本",
+      "description": "附加在 {type} param 这类参数行之后，常用于添加冒号以便填写说明。",
+      "group": "函数注释",
+      "default": ""
+    },
+    "koroFileHeader.noMatchParams": {
+      "type": "string",
+      "title": "未匹配到参数时",
+      "description": "控制参数提取结果为空时是否显示 param 和 return 行。可选值：no show param（不显示参数）、no show param and return（不显示参数和返回值）、show param（显示参数）。",
+      "group": "函数注释",
+      "enum": ["no show param", "no show param and return", "show param"],
+      "default": "no show param"
+    },
+    "koroFileHeader.typeParamOrder": {
+      "type": "string",
+      "title": "类型与参数名顺序",
+      "description": "提取出的类型（由参数类型括号包裹）和参数名的排列顺序。可选值：type param（类型在前）、param type（参数名在前）、param（仅参数名）。",
+      "group": "函数注释",
+      "enum": ["type param", "param type", "param"],
+      "default": "type param"
+    },
+    "koroFileHeader.functionTypeSymbol": {
+      "type": "string",
+      "title": "默认类型符号",
+      "description": "无法提取参数类型时显示的类型；填写 match param no type 可显示空括号。",
+      "group": "函数注释",
+      "default": "*"
+    },
+    "koroFileHeader.functionParamsShape": {
+      "type": "string",
+      "title": "参数类型括号",
+      "description": "normal 使用花括号包裹类型；no bracket 不显示括号；no type 只显示参数名。",
+      "group": "函数注释",
+      "enum": ["normal", "no bracket", "no type"],
+      "default": "normal"
+    },
+    "koroFileHeader.functionFields": {
+      "type": "array",
+      "title": "函数注释字段",
+      "description": "按显示顺序排列的光标处函数注释字段。以 param 或 return 开头的键会接收提取到的参数和返回值。留空则使用内置模板。",
+      "group": "函数模板",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string", "title": "字段", "default": "" },
+          "value": { "type": "string", "title": "值或占位符", "default": "" }
+        }
+      },
+      "default": []
+    },
+    "koroFileHeader.functionTemplateJson": {
+      "type": "string",
+      "title": "函数模板 JSON",
+      "description": "可选的 JSON 对象，会合并并覆盖“函数注释字段”，例如 {\"description\":\"\",\"param\":\"\",\"return\":\"\"}。",
+      "group": "函数模板",
+      "multiline": true,
+      "default": ""
+    }
+  }
+}

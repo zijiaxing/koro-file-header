@@ -1,0 +1,95 @@
+id = "koro-fileheader"
+name = "koroFileHeader"
+version = "0.1.0"
+description = "插入文件头部注释和函数注释，并在保存文件时自动更新 LastEditors、LastEditTime 和 FilePath。移植自 koroFileHeader VS Code 扩展。"
+authors = ["OpenCode"]
+homepage = "https://gitee.com/zijiaxing/koro-file-header.git"
+license = "SEE LICENSE IN LICENSE"
+categories = ["tools"]
+icon = "icons/header.svg"
+icon-dark = "icons/header_dark.svg"
+engines.openidea = "^1.19"
+wasm = "dist/plugin.wasm"
+activation = ["on-event:file-saved", "on-event:files-changed"]
+
+[capabilities]
+required = ["editor.read", "editor.write", "events", "storage", "project.read"]
+optional = ["ide.commands", "process:git"]
+
+[capabilities.reasons]
+"ide.commands" = "在插件更新头部字段后自动保存文档，使修改无需再次手动保存即可写入磁盘。"
+"process:git" = "读取 git 配置（user.name 等），用于默认的 Author 和 LastEditors 模板值。"
+
+[[contributes.commands]]
+id = "koro-fileheader.insert-fileheader"
+title = "koroFileHeader: 插入文件头部注释"
+category = "koroFileHeader"
+when = "editorFocus"
+
+[[contributes.commands]]
+id = "koro-fileheader.insert-function-comment"
+title = "koroFileHeader: 插入函数注释"
+category = "koroFileHeader"
+when = "editorFocus"
+
+[[contributes.commands]]
+id = "koro-fileheader.cursor-to-next-line-end"
+title = "koroFileHeader: 光标移至下一行末尾"
+category = "koroFileHeader"
+when = "editorFocus"
+
+[[contributes.commands]]
+id = "koro-fileheader.open-settings"
+title = "koroFileHeader: 打开设置"
+category = "koroFileHeader"
+
+[[contributes.commands]]
+id = "koro-fileheader.open-permissions"
+title = "koroFileHeader: 打开权限"
+category = "koroFileHeader"
+
+[[contributes.keymaps]]
+command = "koro-fileheader.insert-fileheader"
+key = "Ctrl+Meta+I"
+mac = "Ctrl+Meta+I"
+
+[[contributes.keymaps]]
+command = "koro-fileheader.insert-function-comment"
+key = "Ctrl+Meta+T"
+mac = "Ctrl+Meta+T"
+
+[[contributes.keymaps]]
+command = "koro-fileheader.cursor-to-next-line-end"
+key = "Alt+Y"
+mac = "Meta+Y"
+
+[contributes.settings]
+title = "koroFileHeader"
+
+[[contributes.settings.pages]]
+id = "general"
+title = "常规"
+schema = "settings/general.json"
+
+[[contributes.settings.pages.actions]]
+title = "插入头部注释"
+command = "koro-fileheader.insert-fileheader"
+
+[[contributes.settings.pages.actions]]
+title = "插入函数注释"
+command = "koro-fileheader.insert-function-comment"
+
+[[contributes.settings.pages]]
+id = "header"
+title = "头部注释模板"
+schema = "settings/header.json"
+
+[[contributes.settings.pages]]
+id = "function"
+title = "函数注释"
+schema = "settings/function.json"
+
+[[contributes.settings.pages]]
+id = "languages"
+title = "语言与符号"
+schema = "settings/languages.json"

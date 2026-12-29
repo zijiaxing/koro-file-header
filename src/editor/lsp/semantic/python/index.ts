@@ -1,0 +1,104 @@
+/**
+ * Python's semantic highlighting beyond the LSP tokens (PyCharm's category
+ * colours): symbol kinds from the parse tree, syntax ranges the server never
+ * reports, and fallbacks while the server is pending.
+ */
+import type { LanguageSemantics } from "../languages";
+import { registerLanguageSemantics } from "../languages";
+import {
+  pythonFallbackRanges,
+  pythonSymbolClasses,
+  pythonSymbolKinds,
+  pythonSyntaxRanges,
+  type PythonSymbolKind,
+} from "./highlight";
+import { implementPythonAbstractMethods, overridePythonMethods, pythonMemberIntentions } from "./members";
+import { pythonGenerateEntries } from "./generate";
+import { pythonCreateFixes } from "./createFromUsage";
+import { pythonTypeHintIntentions } from "./typeHints";
+import { pythonStringIntentions } from "./stringFormat";
+import { pythonQuoteIntentions } from "./quotes";
+import { pythonCopyStringIntentions } from "./copyString";
+import { pythonTripleQuotedIntentions } from "./tripleQuoted";
+import { pythonCollectionIntentions } from "./collections";
+import { pythonDictFormIntentions } from "./dictForm";
+import { pythonDocstringIntentions } from "./docstring";
+import { pythonInvertIfIntentions } from "./invertIf";
+import { pythonDeMorganIntentions } from "./deMorgan";
+import { pythonFlipComparisonIntentions } from "./flipComparison";
+import { pythonNegateComparisonIntentions } from "./negateComparison";
+import { pythonConditionalIntentions } from "./conditional";
+import { pythonSplitIfIntentions } from "./splitIf";
+import { pythonLambdaIntentions } from "./lambdaToFunction";
+import { pythonLibraryImports } from "./libraryImports";
+import { pythonYieldFromIntentions } from "./yieldFrom";
+
+/** Server tokens these kinds override: the kind's own classes replace the generic ones. */
+const VARIABLE_KINDS = new Set<PythonSymbolKind>([
+  "localVariable",
+  "globalVariable",
+  "instanceAttribute",
+  "classAttribute",
+  "constant",
+  "property",
+  "typeParameter",
+  "unusedParameter",
+]);
+const SYMBOL_BASES = new Set([
+  "cm-sem-variable",
+  "cm-sem-global",
+  "cm-sem-property",
+  "cm-sem-constant",
+  "cm-sem-type",
+  "cm-sem-typeParameter",
+  "cm-sem-parameter",
+  "cm-sem-builtin",
+]);
+
+const pythonSemantics: LanguageSemantics = {
+  symbolKinds: pythonSymbolKinds,
+  syntaxRanges: (tree, doc, symbols, format) =>
+    pythonSyntaxRanges(tree, doc, symbols as Map<string, PythonSymbolKind>, format),
+  fallbackRanges: (tree, doc, rainbow, symbols) =>
+    pythonFallbackRanges(tree, doc, rainbow, symbols as Map<string, PythonSymbolKind>),
+  tokenClasses({ type, modifiers, kind, classes }) {
+    if (modifiers.includes("static")) classes.push("cm-sem-python-static");
+    if (type === "method") classes.push("cm-sem-python-method-call");
+    if (modifiers.includes("defaultLibrary")) classes.push("cm-sem-python-builtin");
+    if (kind && VARIABLE_KINDS.has(kind as PythonSymbolKind)) {
+      for (let j = classes.length - 1; j >= 0; j--) if (SYMBOL_BASES.has(classes[j]!)) classes.splice(j, 1);
+      classes.push(...pythonSymbolClasses(kind as PythonSymbolKind).split(" "));
+    }
+  },
+  isLocal: ({ type, kind }) => (kind ? kind === "localVariable" || kind === "parameter" : type === "parameter"),
+  intentions: (view) => {
+    const { from, to } = view.state.selection.main;
+    return [
+      ...pythonCreateFixes(view, from, to),
+      ...pythonMemberIntentions(view),
+      ...pythonStringIntentions(view),
+      ...pythonQuoteIntentions(view),
+      ...pythonCopyStringIntentions(view),
+      ...pythonTripleQuotedIntentions(view),
+      ...pythonCollectionIntentions(view),
+      ...pythonDictFormIntentions(view),
+      ...pythonDocstringIntentions(view),
+      ...pythonInvertIfIntentions(view),
+      ...pythonDeMorganIntentions(view),
+      ...pythonFlipComparisonIntentions(view),
+      ...pythonNegateComparisonIntentions(view),
+      ...pythonConditionalIntentions(view),
+      ...pythonSplitIfIntentions(view),
+      ...pythonLambdaIntentions(view),
+      ...pythonYieldFromIntentions(view),
+    ];
+  },
+  quickFixes: pythonCreateFixes,
+  asyncIntentions: async (view, signal) =>
+    (await Promise.all([pythonTypeHintIntentions(view, signal), pythonLibraryImports(view, signal)])).flat(),
+  implementMethods: implementPythonAbstractMethods,
+  overrideMethods: overridePythonMethods,
+  generate: pythonGenerateEntries,
+};
+
+registerLanguageSemantics("python", pythonSemantics);
