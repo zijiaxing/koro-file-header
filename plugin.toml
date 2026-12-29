@@ -1,8 +1,8 @@
-id = "koro-fileheader"
+id = "zjx.korofileheader"
 name = "koroFileHeader"
 version = "0.1.0"
 description = "插入文件头部注释和函数注释，并在保存文件时自动更新 LastEditors、LastEditTime 和 FilePath。移植自 koroFileHeader VS Code 扩展。"
-authors = ["OpenCode"]
+authors = ["zjx"]
 homepage = "https://gitee.com/zijiaxing/koro-file-header.git"
 license = "SEE LICENSE IN LICENSE"
 categories = ["tools"]
@@ -21,45 +21,45 @@ optional = ["ide.commands", "process:git"]
 "process:git" = "读取 git 配置（user.name 等），用于默认的 Author 和 LastEditors 模板值。"
 
 [[contributes.commands]]
-id = "koro-fileheader.insert-fileheader"
+id = "zjx.korofileheader.insert-fileheader"
 title = "koroFileHeader: 插入文件头部注释"
 category = "koroFileHeader"
 when = "editorFocus"
 
 [[contributes.commands]]
-id = "koro-fileheader.insert-function-comment"
+id = "zjx.korofileheader.insert-function-comment"
 title = "koroFileHeader: 插入函数注释"
 category = "koroFileHeader"
 when = "editorFocus"
 
 [[contributes.commands]]
-id = "koro-fileheader.cursor-to-next-line-end"
+id = "zjx.korofileheader.cursor-to-next-line-end"
 title = "koroFileHeader: 光标移至下一行末尾"
 category = "koroFileHeader"
 when = "editorFocus"
 
 [[contributes.commands]]
-id = "koro-fileheader.open-settings"
+id = "zjx.korofileheader.open-settings"
 title = "koroFileHeader: 打开设置"
 category = "koroFileHeader"
 
 [[contributes.commands]]
-id = "koro-fileheader.open-permissions"
+id = "zjx.korofileheader.open-permissions"
 title = "koroFileHeader: 打开权限"
 category = "koroFileHeader"
 
 [[contributes.keymaps]]
-command = "koro-fileheader.insert-fileheader"
+command = "zjx.korofileheader.insert-fileheader"
 key = "Ctrl+Meta+I"
 mac = "Ctrl+Meta+I"
 
 [[contributes.keymaps]]
-command = "koro-fileheader.insert-function-comment"
+command = "zjx.korofileheader.insert-function-comment"
 key = "Ctrl+Meta+T"
 mac = "Ctrl+Meta+T"
 
 [[contributes.keymaps]]
-command = "koro-fileheader.cursor-to-next-line-end"
+command = "zjx.korofileheader.cursor-to-next-line-end"
 key = "Alt+Y"
 mac = "Meta+Y"
 
@@ -73,11 +73,11 @@ schema = "settings/general.json"
 
 [[contributes.settings.pages.actions]]
 title = "插入头部注释"
-command = "koro-fileheader.insert-fileheader"
+command = "zjx.korofileheader.insert-fileheader"
 
 [[contributes.settings.pages.actions]]
 title = "插入函数注释"
-command = "koro-fileheader.insert-function-comment"
+command = "zjx.korofileheader.insert-function-comment"
 
 [[contributes.settings.pages]]
 id = "header"

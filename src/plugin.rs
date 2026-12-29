@@ -819,22 +819,22 @@ impl Plugin for KoroPlugin {
         _arg: Option<&str>,
     ) -> Result<Option<String>, Error> {
         match id {
-            "koro-fileheader.open-settings" => {
+            "zjx.korofileheader.open-settings" => {
                 host::open_settings(None)?;
                 Ok(None)
             }
-            "koro-fileheader.open-permissions" => {
+            "zjx.korofileheader.open-permissions" => {
                 host::open_permissions()?;
                 Ok(None)
             }
-            "koro-fileheader.insert-fileheader" => {
+            "zjx.korofileheader.insert-fileheader" => {
                 let config = Config::load();
                 if let Err(error) = self.cmd_insert_fileheader(ctx) {
                     report_error(&config, "fileHeader: headerAnnotation", &error.to_string());
                 }
                 Ok(None)
             }
-            "koro-fileheader.insert-function-comment" => {
+            "zjx.korofileheader.insert-function-comment" => {
                 let config = Config::load();
                 if let Err(error) = self.cmd_insert_function_comment(ctx) {
                     report_error(
@@ -845,7 +845,7 @@ impl Plugin for KoroPlugin {
                 }
                 Ok(None)
             }
-            "koro-fileheader.cursor-to-next-line-end" => {
+            "zjx.korofileheader.cursor-to-next-line-end" => {
                 let config = Config::load();
                 if let Err(error) = self.cmd_cursor_to_next_line_end(ctx) {
                     report_error(

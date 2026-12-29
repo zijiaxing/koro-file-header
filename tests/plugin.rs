@@ -64,7 +64,7 @@ fn mock_with(capabilities: &[&str]) -> MockHost {
 
 fn activate(mock: &MockHost) -> KoroPlugin {
     let mut plugin = KoroPlugin::default();
-    plugin.activate(&mock.context("koro-fileheader")).unwrap();
+    plugin.activate(&mock.context("zjx.korofileheader")).unwrap();
     plugin
 }
 
@@ -244,7 +244,7 @@ fn insert_fileheader_command_inserts_header_saves_and_moves_cursor() {
     assert_eq!(
         plugin
             .run_command(
-                "koro-fileheader.insert-fileheader",
+                "zjx.korofileheader.insert-fileheader",
                 &mock.invocation(),
                 None,
             )
@@ -285,7 +285,7 @@ fn insert_fileheader_without_git_permission_uses_error_placeholder() {
 
     plugin
         .run_command(
-            "koro-fileheader.insert-fileheader",
+            "zjx.korofileheader.insert-fileheader",
             &mock.invocation(),
             None,
         )
@@ -313,7 +313,7 @@ fn insert_fileheader_uses_python_symbols() {
 
     plugin
         .run_command(
-            "koro-fileheader.insert-fileheader",
+            "zjx.korofileheader.insert-fileheader",
             &mock.invocation(),
             None,
         )
@@ -346,7 +346,7 @@ fn head_design_warns_and_inserts_standard_header() {
 
     plugin
         .run_command(
-            "koro-fileheader.insert-fileheader",
+            "zjx.korofileheader.insert-fileheader",
             &mock.invocation(),
             None,
         )
@@ -524,7 +524,7 @@ fn missing_ide_commands_capability_does_not_save_and_warns() {
 
     plugin
         .run_command(
-            "koro-fileheader.insert-fileheader",
+            "zjx.korofileheader.insert-fileheader",
             &mock.invocation(),
             None,
         )
@@ -628,7 +628,7 @@ fn insert_function_comment_command_inserts_template_and_moves_cursor() {
 
     plugin
         .run_command(
-            "koro-fileheader.insert-function-comment",
+            "zjx.korofileheader.insert-function-comment",
             &mock.invocation(),
             None,
         )
@@ -652,25 +652,25 @@ fn commands_open_settings_permissions_cursor_and_report_no_editor() {
 
     assert_eq!(
         plugin
-            .run_command("koro-fileheader.open-settings", &inv, None)
+            .run_command("zjx.korofileheader.open-settings", &inv, None)
             .unwrap(),
         None
     );
     assert_eq!(mock.opened_settings(), vec![None]);
     assert_eq!(
         plugin
-            .run_command("koro-fileheader.open-permissions", &inv, None)
+            .run_command("zjx.korofileheader.open-permissions", &inv, None)
             .unwrap(),
         None
     );
     assert_eq!(mock.opened_permissions(), 1);
     assert!(matches!(
-        plugin.run_command("koro-fileheader.missing", &inv, None),
+        plugin.run_command("zjx.korofileheader.missing", &inv, None),
         Err(Error::NotFound(_))
     ));
 
     plugin
-        .run_command("koro-fileheader.insert-fileheader", &inv, None)
+        .run_command("zjx.korofileheader.insert-fileheader", &inv, None)
         .unwrap();
     let notes = mock.notifications();
     assert_eq!(notes.len(), 1);
@@ -679,7 +679,7 @@ fn commands_open_settings_permissions_cursor_and_report_no_editor() {
 
     mock.open_editor("/project/notes.txt", "text", "aa\nbb\ncc", &[(0, 0, 0, 0)]);
     plugin
-        .run_command("koro-fileheader.cursor-to-next-line-end", &inv, None)
+        .run_command("zjx.korofileheader.cursor-to-next-line-end", &inv, None)
         .unwrap();
     let expected = Range::new(Position::new(1, 2), Position::new(1, 2));
     assert_eq!(inv.editor().unwrap().selections().unwrap(), vec![expected]);
@@ -688,7 +688,7 @@ fn commands_open_settings_permissions_cursor_and_report_no_editor() {
     // On the last line the cursor stays on that line.
     mock.open_editor("/project/notes.txt", "text", "aa\nbb\ncc", &[(2, 0, 2, 0)]);
     plugin
-        .run_command("koro-fileheader.cursor-to-next-line-end", &inv, None)
+        .run_command("zjx.korofileheader.cursor-to-next-line-end", &inv, None)
         .unwrap();
     assert_eq!(
         inv.editor().unwrap().selections().unwrap(),

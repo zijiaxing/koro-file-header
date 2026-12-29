@@ -6,11 +6,11 @@ An OpenIDEA plugin port of the [koroFileHeader](https://github.com/OBKoro1/koro1
 
 Included:
 
-- **File header comments** (`koro-fileheader.insert-fileheader`): inserts the built-in header or a custom template using the original language/symbol rules, special options, spacing, file-path modes, before/after annotations, and `headInsertLine`.
-- **Function comments** (`koro-fileheader.insert-function-comment`): renders the cursor comment template and extracts parameters for the JavaScript/TypeScript, Java, Python, Go, C, C++, Rust, PHP, and Solidity families.
+- **File header comments** (`zjx.korofileheader.insert-fileheader`): inserts the built-in header or a custom template using the original language/symbol rules, special options, spacing, file-path modes, before/after annotations, and `headInsertLine`.
+- **Function comments** (`zjx.korofileheader.insert-function-comment`): renders the cursor comment template and extracts parameters for the JavaScript/TypeScript, Java, Python, Go, C, C++, Rust, PHP, and Solidity families.
 - **Save updates**: when a file is saved, refreshes `LastEditors`, `LastEditTime`, and `FilePath` in an existing header, honours `throttleTime`, and adds a header automatically to eligible files.
 - **New-file headers** (`createHeader`): inserts a header when the IDE reports a newly created file, subject to the auto-add whitelist/blacklist.
-- **Cursor helper** (`koro-fileheader.cursor-to-next-line-end`) and settings/permission shortcuts.
+- **Cursor helper** (`zjx.korofileheader.cursor-to-next-line-end`) and settings/permission shortcuts.
 - **Common settings pages** (Chinese UI): 常规 (`general`), 头部注释模板 (`header`), 函数注释 (`function`), and 语言与符号 (`languages`).
 
 Deferred in version 1:
@@ -22,11 +22,11 @@ Deferred in version 1:
 
 | Command | Default shortcut | Notes |
 | --- | --- | --- |
-| `koro-fileheader.insert-fileheader` | `Ctrl+Meta+I` | Inserts a header and saves the document. |
-| `koro-fileheader.insert-function-comment` | `Ctrl+Meta+T` | Inserts a function comment; does not auto-save (same as the original). |
-| `koro-fileheader.cursor-to-next-line-end` | `Alt+Y` (`Meta+Y` on macOS) | Moves the cursor to the end of the next line. |
-| `koro-fileheader.open-settings` | — | Opens the plugin settings. |
-| `koro-fileheader.open-permissions` | — | Opens the plugin permissions page. |
+| `zjx.korofileheader.insert-fileheader` | `Ctrl+Meta+I` | Inserts a header and saves the document. |
+| `zjx.korofileheader.insert-function-comment` | `Ctrl+Meta+T` | Inserts a function comment; does not auto-save (same as the original). |
+| `zjx.korofileheader.cursor-to-next-line-end` | `Alt+Y` (`Meta+Y` on macOS) | Moves the cursor to the end of the next line. |
+| `zjx.korofileheader.open-settings` | — | Opens the plugin settings. |
+| `zjx.korofileheader.open-permissions` | — | Opens the plugin permissions page. |
 
 ## Building and testing
 
