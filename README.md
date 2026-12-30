@@ -9,7 +9,7 @@
 - **文件头部注释**（`zjx.korofileheader.insert-fileheader`）：按照原版的注释符号、语言、特殊字段、对齐、文件路径模式、前后追加内容以及 `headInsertLine` 规则，插入内置模板或自定义模板的头部注释。
 - **函数注释**（`zjx.korofileheader.insert-function-comment`）：根据光标处模板生成函数注释，并支持 JavaScript/TypeScript、Java、Python、Go、C、C++、Rust、PHP 和 Solidity 系列的参数提取。
 - **保存时更新**：保存文件时刷新已有头部注释中的 `LastEditors`、`LastEditTime` 和 `FilePath`，遵循 `throttleTime` 节流设置，并为符合条件的文件自动添加头部注释。
-- **新建文件头部注释**（`createHeader`）：IDE 报告新建文件时，根据自动添加的白名单/黑名单决定是否插入头部注释。
+- **新建文件头部注释**（`createHeader`）：IDE 报告新建文件时，根据自动添加的白名单/黑名单决定是否插入头部注释；文件未在编辑器中打开时直接写入项目文件，不会在编辑器中打开该文件。
 - **光标辅助命令**（`zjx.korofileheader.cursor-to-next-line-end`）以及设置/权限快捷命令。
 - **常用设置页**（中文界面）：常规（`general`）、头部注释模板（`header`）、函数注释（`function`）和语言与符号（`languages`）。
 
@@ -113,11 +113,11 @@ openidea-plugin check .
 
 ## 权限与降级行为
 
-必需权限：`editor.read`、`editor.write`、`events`、`storage`、`project.read`。
+必需权限：`editor.read`、`editor.write`、`events`、`storage`、`project.read`、`project.write`。
 
 可选权限：
 
-- **`ide.commands`** —— 用于在插入头部注释、更新头部字段和新建文件自动添加头部注释后调用 `file.save`。如果未授予该权限或 `file.save` 执行失败，编辑内容会保留在编辑器中，同时显示警告通知提示手动保存（`Save the file manually`）。插件不会因自身触发的保存事件而循环：在调用 `file.save` 前会记录一条一次性抑制标记，收到对应的 `FileSaved` 事件时消费该标记；如果命令执行失败则会移除该标记。
+- **`ide.commands`** —— 用于在插入头部注释、更新头部字段和新建文件（该文件已在编辑器中打开）自动添加头部注释后调用 `file.save`。如果未授予该权限或 `file.save` 执行失败，编辑内容会保留在编辑器中，同时显示警告通知提示手动保存（`Save the file manually`）。插件不会因自身触发的保存事件而循环：在调用 `file.save` 前会记录一条一次性抑制标记，收到对应的 `FileSaved` 事件时消费该标记；如果命令执行失败则会移除该标记。文件未在编辑器中打开时，`createHeader` 通过 `project.write` 直接写入磁盘，不需要 `ide.commands`。
 - **`process:git`** —— 用于执行 `git config --get user.name` / `user.email`，以及在启用 `checkFileChange` 时执行 `git --literal-pathspecs diff -- <路径>` / `git --literal-pathspecs checkout -- <路径>`（按字面路径匹配，避免文件名中的通配符匹配到其他文件）。缺少该权限（或 git 执行失败）时，头部模板会回退为原版的错误占位文本；`CheckFileChange` 会根据诊断设置报告失败的命令，而不会还原文件。`CheckFileChange` 还要求目标文件位于包含 `.git` 的项目中。
 
 ## 平台相关说明

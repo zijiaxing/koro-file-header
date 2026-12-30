@@ -763,21 +763,7 @@ impl KoroPlugin {
             .and_then(|p| p.root().ok())
             .or_else(|| changed_project.map(str::to_owned));
 
-        let mut editor_handle = ctx.editor().filter(|e| paths_equal(&e.path(), abs));
-        if editor_handle.is_none() {
-            host::open_editor(abs, None)?;
-            editor_handle = ctx.editor().filter(|e| paths_equal(&e.path(), abs));
-        }
-
-        let target = if let Some(editor) = editor_handle.as_ref() {
-            DocTarget::Editor(editor)
-        } else if let Some(project) = project {
-            DocTarget::Project(project, abs)
-        } else {
-            return Err(Error::NotFound(format!(
-                "{abs} could not be opened in an editor or project"
-            )));
-        };
+        let editor_handle = ctx.editor().filter(|e| paths_equal(&e.path(), abs));
 
         let language_id = if let Some(editor) = editor_handle.as_ref() {
             effective_language_id(&editor.language(), abs)
@@ -796,8 +782,30 @@ impl KoroPlugin {
             git: &git,
         };
 
-        let doc = target.document()?;
-        let lines = split_lines(&doc.text);
+        if let Some(editor) = editor_handle {
+            let target = DocTarget::Editor(&editor);
+            let doc = target.document()?;
+            let lines = split_lines(&doc.text);
+            let Some(annotation) = header_annotation(&logic_ctx, true) else {
+                return Ok(());
+            };
+            let line = clamp_insert_line(annotation.line, lines.len());
+            let edit = TextEdit {
+                range: line_insert_range(line),
+                text: annotation.text,
+            };
+            target.apply(doc.version, std::slice::from_ref(&edit))?;
+            self.try_save_file(abs, "A file header comment was added to the new file.");
+            return Ok(());
+        }
+
+        let Some(project) = project else {
+            return Err(Error::NotFound(format!(
+                "{abs} is not open in an editor and has no project"
+            )));
+        };
+        let text = project.read_file(abs)?;
+        let lines = split_lines(&text);
         let Some(annotation) = header_annotation(&logic_ctx, true) else {
             return Ok(());
         };
@@ -806,8 +814,12 @@ impl KoroPlugin {
             range: line_insert_range(line),
             text: annotation.text,
         };
-        target.apply(doc.version, std::slice::from_ref(&edit))?;
-        self.try_save_file(abs, "A file header comment was added to the new file.");
+        let Some(new_text) = apply_edits_to_text(&text, std::slice::from_ref(&edit)) else {
+            return Err(Error::Invalid(format!(
+                "{abs}: could not apply header annotation"
+            )));
+        };
+        project.write_file(abs, &new_text)?;
         Ok(())
     }
 }

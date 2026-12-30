@@ -21,6 +21,7 @@ const REQUIRED: &[&str] = &[
     "events",
     "storage",
     "project.read",
+    "project.write",
 ];
 const WITH_COMMANDS: &[&str] = &[
     "editor.read",
@@ -28,6 +29,7 @@ const WITH_COMMANDS: &[&str] = &[
     "events",
     "storage",
     "project.read",
+    "project.write",
     "ide.commands",
 ];
 
@@ -592,14 +594,18 @@ fn files_changed_creates_header_for_new_files() {
         &inv,
     );
 
-    let text = mock.editor_text();
+    // The new file is written through the project without opening an editor.
+    assert_eq!(mock.editor_text(), "");
+    assert!(inv.editor().is_none());
+    assert_eq!(saves.get(), 0);
+    assert_eq!(mock.process_runs().len(), 2);
+    let project = host::project_of("/project/src/new.ts").unwrap();
+    let text = project.read_file("/project/src/new.ts").unwrap();
     assert!(text.starts_with("/*\r\n * @Author: Alice\r\n"));
     assert!(text.contains(" * @FilePath: /project/src/new.ts\r\n"));
     assert!(text.ends_with(" */\r\nexport const x = 1;\n"));
-    assert_eq!(saves.get(), 1);
-    assert_eq!(mock.process_runs().len(), 2);
 
-    // Prohibited extensions are skipped before an editor is opened.
+    // Prohibited extensions are skipped before any project access.
     plugin.handle_events(
         &[Event::FilesChanged(FilesChanged {
             project: Some("/project".into()),
@@ -610,8 +616,9 @@ fn files_changed_creates_header_for_new_files() {
         })],
         &inv,
     );
-    assert_eq!(mock.editor_text(), text);
-    assert_eq!(saves.get(), 1);
+    assert_eq!(project.read_file("/project/src/data.json").unwrap(), "{}");
+    assert_eq!(mock.editor_text(), "");
+    assert_eq!(saves.get(), 0);
     assert_eq!(mock.process_runs().len(), 2);
 }
 
