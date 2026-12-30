@@ -1,6 +1,6 @@
 id = "zjx.korofileheader"
 name = "koroFileHeader"
-version = "0.1.0"
+version = "0.1.1"
 description = "插入文件头部注释和函数注释，并在保存文件时自动更新 LastEditors、LastEditTime 和 FilePath。移植自 koroFileHeader VS Code 扩展。"
 authors = ["zjx"]
 homepage = "https://gitee.com/zijiaxing/koro-file-header.git"
