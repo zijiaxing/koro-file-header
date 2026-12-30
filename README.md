@@ -1,150 +1,149 @@
-# koroFileHeader for OpenIDEA
+# koroFileHeader（OpenIDEA 插件）
 
-An OpenIDEA plugin port of the [koroFileHeader](https://github.com/OBKoro1/koro1FileHeader) VS Code extension. It is a standalone Rust/WASM component (`wasm32-wasip2`) under `openidea/`; the original VS Code extension in the repository root is left unchanged.
+这是 [koroFileHeader](https://github.com/OBKoro1/koro1FileHeader) VS Code 扩展的 OpenIDEA 插件移植版，采用独立的 Rust/WASM 组件（`wasm32-wasip2`）实现。
 
-## Version 1 scope
+## 第一版范围
 
-Included:
+已包含：
 
-- **File header comments** (`zjx.korofileheader.insert-fileheader`): inserts the built-in header or a custom template using the original language/symbol rules, special options, spacing, file-path modes, before/after annotations, and `headInsertLine`.
-- **Function comments** (`zjx.korofileheader.insert-function-comment`): renders the cursor comment template and extracts parameters for the JavaScript/TypeScript, Java, Python, Go, C, C++, Rust, PHP, and Solidity families.
-- **Save updates**: when a file is saved, refreshes `LastEditors`, `LastEditTime`, and `FilePath` in an existing header, honours `throttleTime`, and adds a header automatically to eligible files.
-- **New-file headers** (`createHeader`): inserts a header when the IDE reports a newly created file, subject to the auto-add whitelist/blacklist.
-- **Cursor helper** (`zjx.korofileheader.cursor-to-next-line-end`) and settings/permission shortcuts.
-- **Common settings pages** (Chinese UI): 常规 (`general`), 头部注释模板 (`header`), 函数注释 (`function`), and 语言与符号 (`languages`).
+- **文件头部注释**（`zjx.korofileheader.insert-fileheader`）：按照原版的注释符号、语言、特殊字段、对齐、文件路径模式、前后追加内容以及 `headInsertLine` 规则，插入内置模板或自定义模板的头部注释。
+- **函数注释**（`zjx.korofileheader.insert-function-comment`）：根据光标处模板生成函数注释，并支持 JavaScript/TypeScript、Java、Python、Go、C、C++、Rust、PHP 和 Solidity 系列的参数提取。
+- **保存时更新**：保存文件时刷新已有头部注释中的 `LastEditors`、`LastEditTime` 和 `FilePath`，遵循 `throttleTime` 节流设置，并为符合条件的文件自动添加头部注释。
+- **新建文件头部注释**（`createHeader`）：IDE 报告新建文件时，根据自动添加的白名单/黑名单决定是否插入头部注释。
+- **光标辅助命令**（`zjx.korofileheader.cursor-to-next-line-end`）以及设置/权限快捷命令。
+- **常用设置页**（中文界面）：常规（`general`）、头部注释模板（`header`）、函数注释（`function`）和语言与符号（`languages`）。
 
-Deferred in version 1:
+第一版暂未包含：
 
-- Code-design header illustrations (`headDesign` / `headDesignName`). If `headDesign` is enabled, the plugin shows a warning and inserts the standard text header instead.
-- The 16 emoji/pattern commands from the original extension.
+- 代码注释插画（`headDesign` / `headDesignName`）。如果启用了 `headDesign`，插件会显示警告并改为插入标准文本头部注释。
+- 原版扩展中的 16 个表情/图案命令。
 
-## Commands and keymaps
+## 命令与快捷键
 
-| Command | Default shortcut | Notes |
+| 命令 | 默认快捷键 | 说明 |
 | --- | --- | --- |
-| `zjx.korofileheader.insert-fileheader` | `Ctrl+Meta+I` | Inserts a header and saves the document. |
-| `zjx.korofileheader.insert-function-comment` | `Ctrl+Meta+T` | Inserts a function comment; does not auto-save (same as the original). |
-| `zjx.korofileheader.cursor-to-next-line-end` | `Alt+Y` (`Meta+Y` on macOS) | Moves the cursor to the end of the next line. |
-| `zjx.korofileheader.open-settings` | — | Opens the plugin settings. |
-| `zjx.korofileheader.open-permissions` | — | Opens the plugin permissions page. |
+| `zjx.korofileheader.insert-fileheader` | `Ctrl+Meta+I` | 插入头部注释并保存文档。 |
+| `zjx.korofileheader.insert-function-comment` | `Ctrl+Meta+T` | 插入函数注释；不会自动保存（与原版一致）。 |
+| `zjx.korofileheader.cursor-to-next-line-end` | `Alt+Y`（macOS 为 `Meta+Y`） | 将光标移动到下一行末尾。 |
+| `zjx.korofileheader.open-settings` | — | 打开插件设置。 |
+| `zjx.korofileheader.open-permissions` | — | 打开插件权限页面。 |
 
-## Building and testing
+## 构建与测试
 
-Prerequisites: Rust with the `wasm32-wasip2` target and the `openidea-plugin` CLI (SDK tag `v0.1.63` is used by `Cargo.toml`).
+前置条件：已安装 Rust（包含 `wasm32-wasip2` 目标）以及 `openidea-plugin` CLI（`Cargo.toml` 使用 SDK 标签 `v0.1.63`）。
 
-From the repository root:
+在仓库根目录执行：
 
 ```powershell
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
-cargo test --manifest-path openidea/Cargo.toml
-openidea-plugin build openidea
-openidea-plugin check openidea
+cargo test
+openidea-plugin build .
+openidea-plugin check .
 ```
 
-`openidea-plugin build` writes `openidea/dist/plugin.wasm` (ignored by git). To load the built plugin into a local OpenIDEA installation, run `openidea-plugin link openidea` from the repository root.
+`openidea-plugin build` 会生成 `dist/plugin.wasm`（已被 git 忽略）。如果要在本地 OpenIDEA 中加载构建好的插件，可在仓库根目录运行 `openidea-plugin link .`。
 
-The test suite has two parts:
+测试套件分为两部分：
 
-- `openidea/tests/pure.rs`: pure template, language, parameter-parsing, path, save-scan, diff, and cursor logic (no host required).
-- `openidea/tests/plugin.rs`: mock-host integration tests covering activation/state restore, commands, save and new-file flows, optional permission fallbacks, git-backed updates, and `CheckFileChange`.
+- `tests/pure.rs`：纯逻辑测试，覆盖模板、语言、参数解析、路径、保存扫描、差异判断和光标逻辑（无需宿主环境）。
+- `tests/plugin.rs`：基于模拟宿主的集成测试，覆盖激活与状态恢复、命令、保存和新建文件流程、可选权限降级、基于 git 的更新以及 `CheckFileChange`。
 
-## Settings
+## 设置
 
-Settings are under the `koroFileHeader.` prefix and are declared in four pages under `settings/`. The settings UI titles and descriptions are in Chinese. Every setting is optional; missing, wrong-typed, or malformed values fall back to the defaults below. Original `configObj` options are also accepted.
+设置项统一使用 `koroFileHeader.` 前缀，并在 `settings/` 下分为四个页面声明。设置界面的标题和说明均为中文。所有设置项都是可选的；缺失、类型错误或格式错误的值会回退到下方默认值。同时也支持原版的 `configObj` 配置项。
 
-### General (`settings/general.json`)
+### 常规（`settings/general.json`）
 
-| Key (`koroFileHeader.…`) | Default | Purpose |
+| 配置项（`koroFileHeader.…`） | 默认值 | 用途 |
 | --- | --- | --- |
-| `autoAdd` | `true` | Add headers automatically on save. |
-| `autoAddLine` | `100` | Skip auto-add when the file has more lines than this. |
-| `autoAlready` | `true` | Only auto-add when a language mapping matches. |
-| `createHeader` | `false` | Add headers when files are created. |
-| `prohibitAutoAdd` | `["json"]` | Extensions excluded from auto-add. |
-| `supportAutoLanguage` | `[]` | If non-empty, extensions allowed for auto-add. |
-| `folderBlacklist` | `["node_modules", "…"]` | Folder/file names excluded from auto-add. |
-| `prohibitItemAutoAdd` | `["…"]` | Project folder names excluded from auto-add. |
-| `moveCursor` | `true` | Move the cursor to the Description line after insertion. |
-| `checkFileChange` | `false` | Revert a saved file when only header fields changed. |
-| `throttleTime` | `60000` | Minimum milliseconds between save-flow runs per file. |
-| `showErrorMessage` | `false` | Show notifications for errors. |
-| `writeLog` | `false` | Write diagnostics to the `koroFileHeader` output channel. |
-| `timezoneOffsetMinutes` | `480` | UTC offset used for date formatting; the default is Beijing time (UTC+8). |
+| `autoAdd` | `true` | 保存时自动添加头部注释。 |
+| `autoAddLine` | `100` | 文件行数超过此值时跳过自动添加。 |
+| `autoAlready` | `true` | 仅在匹配到语言映射时自动添加。 |
+| `createHeader` | `false` | 新建文件时添加头部注释。 |
+| `prohibitAutoAdd` | `["json"]` | 不自动添加头部注释的文件后缀。 |
+| `supportAutoLanguage` | `[]` | 不为空时，只有这些后缀允许自动添加。 |
+| `folderBlacklist` | `["node_modules", "…"]` | 不自动添加头部注释的文件夹/文件名。 |
+| `prohibitItemAutoAdd` | `["…"]` | 不自动添加头部注释的项目文件夹名称。 |
+| `moveCursor` | `true` | 插入后将光标移动到 Description 行。 |
+| `checkFileChange` | `false` | 仅头部字段发生变化时还原已保存文件。 |
+| `throttleTime` | `60000` | 同一文件两次保存流程运行之间的最小间隔（毫秒）。 |
+| `showErrorMessage` | `false` | 出错时显示通知。 |
+| `writeLog` | `false` | 将诊断信息写入 `koroFileHeader` 输出面板。 |
+| `timezoneOffsetMinutes` | `480` | 日期格式化使用的 UTC 偏移；默认东八区北京时间（UTC+8）。 |
 
-### Header Template (`settings/header.json`)
+### 头部注释模板（`settings/header.json`）
 
-| Key (`koroFileHeader.…`) | Default | Purpose |
+| 配置项（`koroFileHeader.…`） | 默认值 | 用途 |
 | --- | --- | --- |
-| `createFileTime` | `true` | Use the file timestamp for `Date` instead of the current time. |
-| `dateFormat` | `YYYY-MM-DD HH:mm:ss` | Moment-style date format. |
-| `wideSame` | `false` | Pad header field keys with spaces. |
-| `wideNum` | `13` | Header field key width. |
-| `filePathColon` | `路径分隔符替换` | Replacement for path separators in `FilePath`; the default disables replacement. |
-| `headerFields` | `[]` | Ordered `{key, value}` rows for the header template; empty uses the built-in template (git user name only for `Author`/`LastEditors`). |
-| `headerTemplateJson` | `""` | JSON object merged over `headerFields` (preserves key order). |
-| `advancedConfigJson` | `""` | JSON object of original `configObj` options, deep-merged last. |
+| `createFileTime` | `true` | 使用文件时间戳而不是当前时间填写 `Date`。 |
+| `dateFormat` | `YYYY-MM-DD HH:mm:ss` | Moment 风格的日期格式。 |
+| `wideSame` | `false` | 使用空格对齐头部字段名。 |
+| `wideNum` | `13` | 头部字段名宽度。 |
+| `filePathColon` | `路径分隔符替换` | 替换 `FilePath` 中的路径分隔符；使用默认值时不替换。 |
+| `headerFields` | `[]` | 按顺序排列的 `{key, value}` 头部模板字段；留空时使用内置模板（`Author`/`LastEditors` 只使用 git 用户名）。 |
+| `headerTemplateJson` | `""` | 合并并覆盖 `headerFields` 的 JSON 对象（保留键顺序）。 |
+| `advancedConfigJson` | `""` | 原版 `configObj` 配置项组成的 JSON 对象，最后进行深度合并。 |
 
-The built-in template fills `Author` and `LastEditors` with the git user name only (`git config user.name`), without an email address. Template values still support the original placeholders: `git config user.name && git config user.email`, `git config user.name`, `git config user.email`, `${git_name}`, `${git_email}`, `${git_name_email}`, and `${now_year}` for custom templates. `Date`, `LastEditTime`, and `FilePath` are filled automatically. A custom template refreshes `FilePath` on save only when it declares a `FilePath` field; the built-in template always refreshes it.
+内置模板只使用 git 用户名（`git config user.name`）填写 `Author` 和 `LastEditors`，不包含邮箱地址。自定义模板的值仍支持原版占位符：`git config user.name && git config user.email`、`git config user.name`、`git config user.email`、`${git_name}`、`${git_email}`、`${git_name_email}` 以及 `${now_year}`。`Date`、`LastEditTime` 和 `FilePath` 会自动填充。自定义模板在保存时仅当声明了 `FilePath` 字段才会刷新它；内置模板始终会刷新。
 
-### Function Comment (`settings/function.json`)
+### 函数注释（`settings/function.json`）
 
-| Key (`koroFileHeader.…`) | Default | Purpose |
+| 配置项（`koroFileHeader.…`） | 默认值 | 用途 |
 | --- | --- | --- |
-| `openFunctionParamsCheck` | `true` | Parse function parameters on the current line. |
-| `functionWideNum` | `0` | Pad function comment key width (`0` disables padding). |
-| `functionParamAddStr` | `""` | Text appended after each extracted parameter line. |
-| `noMatchParams` | `no show param` | Controls `param`/`return` output when nothing matches (`show param`, `no show param`, `no show param and return`). |
-| `typeParamOrder` | `type param` | Order of type and parameter name (`type param`, `param type`, `param`). |
-| `functionTypeSymbol` | `*` | Type used when none is extracted. |
-| `functionParamsShape` | `normal` | Type brackets (`normal`, `no bracket`, `no type`). |
-| `functionFields` | `[]` | Ordered `{key, value}` rows for the function comment; keys starting with `param`/`return` receive extracted values. |
-| `functionTemplateJson` | `""` | JSON object merged over `functionFields`. |
+| `openFunctionParamsCheck` | `true` | 解析当前行的函数参数。 |
+| `functionWideNum` | `0` | 函数注释字段名对齐宽度（`0` 表示不补空格）。 |
+| `functionParamAddStr` | `""` | 附加在每个提取出的参数行之后的文本。 |
+| `noMatchParams` | `no show param` | 未匹配到参数时控制 `param`/`return` 的输出（可选 `show param`、`no show param`、`no show param and return`）。 |
+| `typeParamOrder` | `type param` | 类型与参数名的排列顺序（可选 `type param`、`param type`、`param`）。 |
+| `functionTypeSymbol` | `*` | 未提取到类型时使用的默认类型。 |
+| `functionParamsShape` | `normal` | 类型括号形式（可选 `normal`、`no bracket`、`no type`）。 |
+| `functionFields` | `[]` | 按顺序排列的 `{key, value}` 函数注释字段；以 `param`/`return` 开头的键会接收提取出的值。 |
+| `functionTemplateJson` | `""` | 合并并覆盖 `functionFields` 的 JSON 对象。 |
 
-### Languages & Symbols (`settings/languages.json`)
+### 语言与符号（`settings/languages.json`）
 
-| Key (`koroFileHeader.…`) | Default | Purpose |
+| 配置项（`koroFileHeader.…`） | 默认值 | 用途 |
 | --- | --- | --- |
-| `annotationStrUse` | `false` | Use the fallback comment symbols for unmapped languages. |
-| `annotationStrHead` / `annotationStrMiddle` / `annotationStrEnd` | `/*`, ` * @`, ` */` | Fallback header comment symbols. |
-| `customLanguages` | `[]` | Rows of `{name, head, middle, end, functionHead, functionMiddle, functionEnd, functionParams}` matched by language id or suffix. |
-| `customLanguagesJson` | `""` | JSON object in the original `configObj.language` format, merged over `customLanguages`. |
+| `annotationStrUse` | `false` | 对未映射语言使用默认注释符号。 |
+| `annotationStrHead` / `annotationStrMiddle` / `annotationStrEnd` | `/*`、` * @`、` */` | 默认头部注释符号。 |
+| `customLanguages` | `[]` | 按语言 ID 或后缀匹配的 `{name, head, middle, end, functionHead, functionMiddle, functionEnd, functionParams}` 行。 |
+| `customLanguagesJson` | `""` | 原版 `configObj.language` 格式的 JSON 对象，合并并覆盖 `customLanguages`。 |
 
-Custom language symbols follow the original conventions: `middle` is written before each `key: value` line (for example ` * @` produces ` * @Author: …`). The built-in `languagetest` entry is retained.
+自定义语言符号遵循原版约定：`middle` 会写在每个 `key: value` 行之前（例如 ` * @` 会生成 ` * @Author: …`）。内置的 `languagetest` 条目会被保留。
 
-## Permissions and fallbacks
+## 权限与降级行为
 
-Required capabilities: `editor.read`, `editor.write`, `events`, `storage`, `project.read`.
+必需权限：`editor.read`、`editor.write`、`events`、`storage`、`project.read`。
 
-Optional capabilities:
+可选权限：
 
-- **`ide.commands`** — used to invoke `file.save` after header insertion, header field updates, and new-file auto-add. If it is not granted, or `file.save` fails, the edit stays in the editor and a warning notification asks you to save manually (`Save the file manually`). The plugin does not loop on its own save event: it records a one-shot suppression entry before calling `file.save`, consumes it on the resulting `FileSaved` event, and removes it if the command fails.
-- **`process:git`** — used for `git config --get user.name` / `user.email` and, when `checkFileChange` is enabled, `git diff` / `git checkout --`. Without the capability (or when git fails), header templates fall back to the original error placeholder text and `CheckFileChange` reports the failing command through the diagnostics settings instead of restoring the file. `CheckFileChange` also requires the file to be in a project containing `.git`.
+- **`ide.commands`** —— 用于在插入头部注释、更新头部字段和新建文件自动添加头部注释后调用 `file.save`。如果未授予该权限或 `file.save` 执行失败，编辑内容会保留在编辑器中，同时显示警告通知提示手动保存（`Save the file manually`）。插件不会因自身触发的保存事件而循环：在调用 `file.save` 前会记录一条一次性抑制标记，收到对应的 `FileSaved` 事件时消费该标记；如果命令执行失败则会移除该标记。
+- **`process:git`** —— 用于执行 `git config --get user.name` / `user.email`，以及在启用 `checkFileChange` 时执行 `git diff` / `git checkout --`。缺少该权限（或 git 执行失败）时，头部模板会回退为原版的错误占位文本；`CheckFileChange` 会根据诊断设置报告失败的命令，而不会还原文件。`CheckFileChange` 还要求目标文件位于包含 `.git` 的项目中。
 
-## Platform notes
+## 平台相关说明
 
-- **Timezone**: WASI exposes no local timezone database, so timestamps are formatted in UTC plus `koroFileHeader.timezoneOffsetMinutes`. The default is `480` (UTC+8, Beijing time); set it to `0` for UTC or another offset as needed.
-- **`createFileTime`**: OpenIDEA exposes a file's modified timestamp but not a creation timestamp. `Date` uses that timestamp when available and falls back to the current time when it is unavailable or yields a 1970 date.
-- **`checkFileChange`**: only handles the original single-hunk, header-field-only case; diffs with other changes or multiple hunks are left untouched.
-- **Logging**: errors are written to the `koroFileHeader` output channel when `writeLog` is enabled and shown as notifications when `showErrorMessage` is enabled, matching the original diagnostics switches.
+- **时区**：WASI 不提供本地时区数据库，因此时间戳按 UTC 加上 `koroFileHeader.timezoneOffsetMinutes` 进行格式化。默认值为 `480`（UTC+8，北京时间）；如需 UTC 或其他偏移，可将其设置为 `0` 或对应数值。
+- **`createFileTime`**：OpenIDEA 提供文件的修改时间戳，但不提供创建时间戳。`Date` 在可用时会使用该时间戳；如果不可用或格式化后得到 1970 年的日期，则回退为当前时间。
+- **`checkFileChange`**：仅处理原版中的单 hunk 且只有头部字段变化的场景；包含其他改动或多个 hunk 的差异会被保持不变。
+- **日志**：启用 `writeLog` 时，错误会写入 `koroFileHeader` 输出面板；启用 `showErrorMessage` 时，会以通知形式显示，与原版的诊断开关一致。
 
-## Project layout
+## 项目结构
 
 ```
-openidea/
-  plugin.toml              manifest: commands, keymaps, settings pages, capabilities
-  Cargo.toml               standalone crate depending on openidea-plugin v0.1.63
-  settings/*.json          settings schema for the four pages
-  src/
-    plugin.rs              host integration: commands, events, editor/project access, storage, git, file.save
-    config.rs              platform-neutral config from host setting keys + defaults/JSON merge
-    logic.rs               header/function rendering, save scanning, auto-add, diff check, cursor helpers
-    language.rs            language matching, symbols, per-language settings, file path rules
-    params.rs              function parameter extractors
-    render.rs              comment template rendering and field helpers
-    textutil.rs            UTF-16/text/path/edit utilities
-    datetime.rs            timestamp formatting without a local timezone database
-  tests/pure.rs            pure logic unit tests
-  tests/plugin.rs          mock-host integration tests
+plugin.toml              插件清单：命令、快捷键、设置页、权限
+Cargo.toml               独立 crate，依赖 openidea-plugin v0.1.63
+settings/*.json          四个设置页的配置结构定义
+src/
+  plugin.rs              宿主集成：命令、事件、编辑器/项目访问、存储、git、file.save
+  config.rs              不含平台依赖的配置处理：从宿主设置键读取并合并默认值/JSON
+  logic.rs               头部/函数注释渲染、保存扫描、自动添加、差异检查、光标辅助
+  language.rs            语言匹配、注释符号、按语言设置、文件路径规则
+  params.rs              函数参数提取器
+  render.rs              注释模板渲染与字段辅助函数
+  textutil.rs            UTF-16/文本/路径/编辑相关工具
+  datetime.rs            不依赖本地时区数据库的时间戳格式化
+tests/pure.rs            纯逻辑单元测试
+tests/plugin.rs          基于模拟宿主的集成测试
 ```
 
-Host access is isolated in `src/plugin.rs`; the other modules take configuration and runtime context explicitly, which keeps the behavior testable without a running IDE.
+宿主访问被隔离在 `src/plugin.rs` 中；其他模块显式接收配置与运行时上下文，因此无需启动 IDE 即可测试相关行为。
