@@ -11,8 +11,8 @@ use openidea_plugin_koro_fileheader::language::{
     replace_symbol_str, same_length_fn, space_string_fn, special_language_fn,
 };
 use openidea_plugin_koro_fileheader::logic::{
-    GitInfo, GitValue, LogicCtx, build_function_annotation, change_tpl_value,
-    cursor_option_handle_fn, diff_has_non_header_change, handle_tpl_fn, header_annotation,
+    GitInfo, GitValue, LogicCtx, PluginLineEdit, build_function_annotation, change_tpl_value,
+    cursor_option_handle_fn, diff_only_contains_plugin_edits, handle_tpl_fn, header_annotation,
     line_space_fn, needs_git, save_replace_time, set_git_config, should_auto_add,
     template_needs_git_text, throttle_allows, user_set,
 };
@@ -1944,76 +1944,94 @@ fn save_replace_time_requires_annotation_and_handles_no_match_and_custom_symbols
 }
 
 #[test]
-fn diff_has_non_header_change_checks_hunks_and_fields() {
-    let config = Config::default();
-    let only_header = concat!(
+fn diff_only_contains_plugin_edits_requires_exact_single_file_hunk() {
+    let edits = vec![
+        PluginLineEdit {
+            old: " * @LastEditors: old".into(),
+            new: " * @LastEditors: new".into(),
+        },
+        PluginLineEdit {
+            old: " * @FilePath: /old".into(),
+            new: " * @FilePath: /new".into(),
+        },
+    ];
+    let exact = concat!(
+        "diff --git a/src/a.js b/src/a.js\n",
+        "index 1111111..2222222 100644\n",
+        "--- a/src/a.js\n",
+        "+++ b/src/a.js\n",
+        "@@ -2,4 +2,4 @@\n",
+        " /*\n",
+        "- * @LastEditors: old\n",
+        "- * @FilePath: /old\n",
+        "+ * @LastEditors: new\n",
+        "+ * @FilePath: /new\n",
+        " */\n"
+    );
+    assert!(diff_only_contains_plugin_edits(exact, &edits));
+
+    // Any line the plugin did not write blocks the revert.
+    let code_change = concat!(
         "diff --git a/src/a.js b/src/a.js\n",
         "--- a/src/a.js\n",
         "+++ b/src/a.js\n",
         "@@ -2,4 +2,4 @@\n",
         "- * @LastEditors: old\n",
         "+ * @LastEditors: new\n",
-        "- * @LastEditTime: old\n",
-        "+ * @LastEditTime: new\n",
-        "- * @FilePath: /old\n",
-        "+ * @FilePath: /new\n"
-    );
-    assert!(!diff_has_non_header_change(
-        only_header,
-        &config,
-        "/p/a.js",
-        "javascript"
-    ));
-
-    let code_change = concat!(
-        "diff --git a/src/a.js b/src/a.js\n",
-        "@@ -2,4 +2,4 @@\n",
-        "- * @LastEditors: old\n",
-        "+ * @LastEditors: new\n",
         "+const x = 2;\n"
     );
-    assert!(diff_has_non_header_change(
-        code_change,
-        &config,
-        "/p/a.js",
-        "javascript"
-    ));
+    assert!(!diff_only_contains_plugin_edits(code_change, &edits));
 
-    // Two hunks are treated as a real change.
+    // A user-edited header line that the plugin did not write is rejected.
+    let manual_header = concat!(
+        "@@ -1,1 +1,1 @@\n",
+        "- * @FilePath: 1\n",
+        "+ * @FilePath: 2\n"
+    );
+    assert!(!diff_only_contains_plugin_edits(manual_header, &edits));
+
+    // Two hunks block the revert.
     let two_hunks = concat!(
         "@@ -2,2 +2,2 @@\n",
         "- * @LastEditors: old\n",
         "+ * @LastEditors: new\n",
         "@@ -20,2 +20,2 @@\n",
-        "- * @LastEditTime: old\n",
-        "+ * @LastEditTime: new\n"
+        "- * @FilePath: /old\n",
+        "+ * @FilePath: /new\n"
     );
-    assert!(diff_has_non_header_change(
-        two_hunks,
-        &config,
-        "/p/a.js",
-        "javascript"
-    ));
-    // Empty diff has no hunk split.
-    assert!(diff_has_non_header_change(
-        "",
-        &config,
-        "/p/a.js",
-        "javascript"
-    ));
+    assert!(!diff_only_contains_plugin_edits(two_hunks, &edits));
 
-    // A renamed last-editors field is accepted in the diff as well.
-    let renamed = Config::from_pairs(&[(
-        "koroFileHeader.advancedConfigJson",
-        r#""{\"specialOptions\":{\"LastEditors\":\"Edited By\"}}""#,
-    )]);
-    let diff = "@@ -1,1 +1,1 @@\n- * @Edited By: old\n+ * @Edited By: new\n";
-    assert!(!diff_has_non_header_change(
-        diff,
-        &renamed,
-        "/p/a.js",
-        "javascript"
-    ));
+    // Empty diff or no plugin edits can never be confirmed.
+    assert!(!diff_only_contains_plugin_edits("", &edits));
+    assert!(!diff_only_contains_plugin_edits(exact, &[]));
+
+    // A second file (for example, matched by an unescaped wildcard) is rejected.
+    let second_file = format!(
+        "{exact}diff --git a/src/note.js b/src/note.js\n\
+         --- a/src/note.js\n\
+         +++ b/src/note.js\n\
+         @@ -1,1 +1,1 @@\n\
+         - * @FilePath: 1\n\
+         + * @FilePath: 2\n"
+    );
+    assert!(!diff_only_contains_plugin_edits(&second_file, &edits));
+
+    // Mode or rename metadata means there are changes the plugin did not write.
+    let mode_change = concat!(
+        "diff --git a/src/a.js b/src/a.js\n",
+        "old mode 100644\n",
+        "new mode 100755\n",
+        "--- a/src/a.js\n",
+        "+++ b/src/a.js\n",
+        "@@ -2,2 +2,2 @@\n",
+        "- * @LastEditors: old\n",
+        "+ * @LastEditors: new\n"
+    );
+    assert!(!diff_only_contains_plugin_edits(mode_change, &edits));
+
+    // CRLF line endings in git's output are tolerated.
+    let crlf = exact.replace('\n', "\r\n");
+    assert!(diff_only_contains_plugin_edits(&crlf, &edits));
 }
 
 #[test]

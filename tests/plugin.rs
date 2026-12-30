@@ -45,6 +45,19 @@ const STALE_HEADER: &str = concat!(
 
 const GIT_ERROR_NAME: &str = "error: git config user.name & please set dead value or install git";
 
+/// A header without `LastEditTime`, so the save flow's replacement set is
+/// deterministic for CheckFileChange diff-matching tests.
+const CHECK_HEADER: &str = concat!(
+    "/*\r\n",
+    " * @Author: Alice\r\n",
+    " * @Date: 2020-01-01 00:00:00\r\n",
+    " * @LastEditors: Old\r\n",
+    " * @FilePath: /old/path.js\r\n",
+    " * @Description: Desc\r\n",
+    " */\r\n",
+    "const a = 1;\n",
+);
+
 /// An explicit header template, so save-time replacement includes FilePath.
 /// (The original extension only refreshes FilePath when `customMade` defines it.)
 const HEADER_FIELDS: &str = concat!(
@@ -64,7 +77,9 @@ fn mock_with(capabilities: &[&str]) -> MockHost {
 
 fn activate(mock: &MockHost) -> KoroPlugin {
     let mut plugin = KoroPlugin::default();
-    plugin.activate(&mock.context("zjx.korofileheader")).unwrap();
+    plugin
+        .activate(&mock.context("zjx.korofileheader"))
+        .unwrap();
     plugin
 }
 
@@ -126,16 +141,28 @@ fn enable_git_with_diff(mock: &MockHost, diff: &str, runs: Rc<RefCell<Vec<Vec<St
                     stderr: String::new(),
                 })
             }
-            [cmd, _path] if cmd.as_str() == "diff" => Ok(ProcessOutput {
-                status: Some(0),
-                stdout: diff.clone(),
-                stderr: String::new(),
-            }),
-            [cmd, dash, _path] if cmd.as_str() == "checkout" && dash == "--" => Ok(ProcessOutput {
-                status: Some(0),
-                stdout: String::new(),
-                stderr: String::new(),
-            }),
+            [flag, cmd, dash, _path]
+                if flag.as_str() == "--literal-pathspecs"
+                    && cmd.as_str() == "diff"
+                    && dash.as_str() == "--" =>
+            {
+                Ok(ProcessOutput {
+                    status: Some(0),
+                    stdout: diff.clone(),
+                    stderr: String::new(),
+                })
+            }
+            [flag, cmd, dash, _path]
+                if flag.as_str() == "--literal-pathspecs"
+                    && cmd.as_str() == "checkout"
+                    && dash.as_str() == "--" =>
+            {
+                Ok(ProcessOutput {
+                    status: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            }
             other => Err(Error::Invalid(format!("unexpected git call: {other:?}"))),
         }
     });
@@ -706,11 +733,14 @@ fn check_file_change_reverts_when_only_header_fields_changed() {
     let calls = Rc::new(RefCell::new(Vec::new()));
     let diff = concat!(
         "diff --git a/src/app.js b/src/app.js\n",
+        "index 1111111..2222222 100644\n",
         "--- a/src/app.js\n",
         "+++ b/src/app.js\n",
-        "@@ -1,3 +1,3 @@\n",
+        "@@ -4,2 +4,2 @@\n",
         "- * @LastEditors: Old\n",
+        "- * @FilePath: /old/path.js\n",
         "+ * @LastEditors: Alice\n",
+        "+ * @FilePath: /project/src/app.js\n",
     );
     enable_git_with_diff(&mock, diff, calls.clone());
     mock.add_dir(".git");
@@ -719,7 +749,7 @@ fn check_file_change_reverts_when_only_header_fields_changed() {
     mock.open_editor(
         "/project/src/app.js",
         "javascript",
-        STALE_HEADER,
+        CHECK_HEADER,
         &[(0, 0, 0, 0)],
     );
     let mut plugin = activate(&mock);
@@ -730,13 +760,16 @@ fn check_file_change_reverts_when_only_header_fields_changed() {
     );
 
     let recorded = calls.borrow().clone();
-    assert!(
-        recorded
-            .iter()
-            .any(|args| args == &vec!["diff".to_owned(), "/project/src/app.js".to_owned()])
-    );
     assert!(recorded.iter().any(|args| args
         == &vec![
+            "--literal-pathspecs".to_owned(),
+            "diff".to_owned(),
+            "--".to_owned(),
+            "/project/src/app.js".to_owned()
+        ]));
+    assert!(recorded.iter().any(|args| args
+        == &vec![
+            "--literal-pathspecs".to_owned(),
             "checkout".to_owned(),
             "--".to_owned(),
             "/project/src/app.js".to_owned()
@@ -779,15 +812,151 @@ fn check_file_change_does_not_revert_other_changes() {
     );
 
     let recorded = calls.borrow().clone();
+    assert!(recorded.iter().any(|args| args.len() == 4
+        && args[0] == "--literal-pathspecs"
+        && args[1] == "diff"
+        && args[2] == "--"));
+    assert!(
+        !recorded
+            .iter()
+            .any(|args| args.len() == 4 && args[1] == "checkout")
+    );
+    assert_eq!(saves.get(), 1);
+}
+
+#[test]
+fn check_file_change_rejects_manual_header_change_not_written_by_plugin() {
+    let mock = mock_with(WITH_COMMANDS);
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    // The diff contains only header fields, but it is a user's manual edit,
+    // not the exact replacement set applied by this plugin save.
+    let diff = concat!(
+        "diff --git a/src/app.js b/src/app.js\n",
+        "--- a/src/app.js\n",
+        "+++ b/src/app.js\n",
+        "@@ -1,1 +1,1 @@\n",
+        "- * @FilePath: 1\n",
+        "+ * @FilePath: 2\n",
+    );
+    enable_git_with_diff(&mock, diff, calls.clone());
+    mock.add_dir(".git");
+    mock.set_setting("koroFileHeader.checkFileChange", "true");
+    let saves = register_file_save(&mock);
+    mock.open_editor(
+        "/project/src/app.js",
+        "javascript",
+        CHECK_HEADER,
+        &[(0, 0, 0, 0)],
+    );
+    let mut plugin = activate(&mock);
+
+    plugin.handle_events(
+        &[Event::FileSaved("/project/src/app.js".into())],
+        &mock.invocation(),
+    );
+
+    let recorded = calls.borrow().clone();
     assert!(
         recorded
             .iter()
-            .any(|args| !args.is_empty() && args[0] == "diff")
+            .any(|args| args.len() == 4 && args[1] == "diff")
     );
     assert!(
         !recorded
             .iter()
-            .any(|args| !args.is_empty() && args[0] == "checkout")
+            .any(|args| args.len() == 4 && args[1] == "checkout")
+    );
+    assert_eq!(saves.get(), 1);
+}
+
+#[test]
+fn check_file_change_uses_literal_pathspecs_for_wildcard_filename() {
+    let mock = mock_with(WITH_COMMANDS);
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let diff = concat!(
+        "diff --git a/*.js b/*.js\n",
+        "--- a/*.js\n",
+        "+++ b/*.js\n",
+        "@@ -4,2 +4,2 @@\n",
+        "- * @LastEditors: Old\n",
+        "- * @FilePath: /old/path.js\n",
+        "+ * @LastEditors: Alice\n",
+        "+ * @FilePath: /project/*.js\n",
+    );
+    enable_git_with_diff(&mock, diff, calls.clone());
+    mock.add_dir(".git");
+    mock.set_setting("koroFileHeader.checkFileChange", "true");
+    let saves = register_file_save(&mock);
+    mock.open_editor("/project/*.js", "javascript", CHECK_HEADER, &[(0, 0, 0, 0)]);
+    let mut plugin = activate(&mock);
+
+    plugin.handle_events(
+        &[Event::FileSaved("/project/*.js".into())],
+        &mock.invocation(),
+    );
+
+    let recorded = calls.borrow().clone();
+    assert!(recorded.iter().any(|args| args
+        == &vec![
+            "--literal-pathspecs".to_owned(),
+            "diff".to_owned(),
+            "--".to_owned(),
+            "/project/*.js".to_owned()
+        ]));
+    assert!(recorded.iter().any(|args| args
+        == &vec![
+            "--literal-pathspecs".to_owned(),
+            "checkout".to_owned(),
+            "--".to_owned(),
+            "/project/*.js".to_owned()
+        ]));
+    assert_eq!(saves.get(), 1);
+}
+
+#[test]
+fn check_file_change_does_not_revert_when_diff_also_contains_another_file() {
+    let mock = mock_with(WITH_COMMANDS);
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let diff = concat!(
+        "diff --git a/*.js b/*.js\n",
+        "--- a/*.js\n",
+        "+++ b/*.js\n",
+        "@@ -4,2 +4,2 @@\n",
+        "- * @LastEditors: Old\n",
+        "- * @FilePath: /old/path.js\n",
+        "+ * @LastEditors: Alice\n",
+        "+ * @FilePath: /project/*.js\n",
+        "diff --git a/note.js b/note.js\n",
+        "--- a/note.js\n",
+        "+++ b/note.js\n",
+        "@@ -1,1 +1,1 @@\n",
+        "- * @FilePath: 1\n",
+        "+ * @FilePath: 2\n",
+    );
+    enable_git_with_diff(&mock, diff, calls.clone());
+    mock.add_dir(".git");
+    mock.set_setting("koroFileHeader.checkFileChange", "true");
+    let saves = register_file_save(&mock);
+    mock.open_editor("/project/*.js", "javascript", CHECK_HEADER, &[(0, 0, 0, 0)]);
+    let mut plugin = activate(&mock);
+
+    plugin.handle_events(
+        &[Event::FileSaved("/project/*.js".into())],
+        &mock.invocation(),
+    );
+
+    let recorded = calls.borrow().clone();
+    assert!(recorded.iter().any(|args| args
+        == &vec![
+            "--literal-pathspecs".to_owned(),
+            "diff".to_owned(),
+            "--".to_owned(),
+            "/project/*.js".to_owned()
+        ]));
+    assert!(
+        !recorded
+            .iter()
+            .any(|args| args.len() == 4 && args[1] == "checkout")
     );
     assert_eq!(saves.get(), 1);
 }
@@ -824,10 +993,12 @@ fn check_file_change_without_git_permission_logs_instead_of_failing() {
     let output = mock.output();
     let log = output.get("koroFileHeader").cloned().unwrap_or_default();
     assert!(log.contains("[fileHeader: RepealChange]"));
-    assert!(log.contains("git diff"));
+    assert!(log.contains("git --literal-pathspecs diff --"));
     assert!(mock.notifications().iter().any(|notification| {
         notification.level == NotificationLevel::Error
             && notification.title == "fileHeader: RepealChange"
-            && notification.body.contains("git diff")
+            && notification
+                .body
+                .contains("git --literal-pathspecs diff --")
     }));
 }

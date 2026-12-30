@@ -12,9 +12,9 @@ use crate::config::Config;
 use crate::datetime;
 use crate::language::{auth_list, file_end_match};
 use crate::logic::{
-    GitInfo, GitValue, LogicCtx, build_function_annotation, diff_has_non_header_change,
-    header_annotation, move_cursor_function_target, move_cursor_header_target, needs_git,
-    save_replace_time, should_auto_add, throttle_allows,
+    GitInfo, GitValue, LogicCtx, PluginLineEdit, build_function_annotation,
+    diff_only_contains_plugin_edits, header_annotation, move_cursor_function_target,
+    move_cursor_header_target, needs_git, save_replace_time, should_auto_add, throttle_allows,
 };
 use crate::textutil::{
     apply_edits_to_text, cursor_at_line_end, effective_language_id, line_insert_range,
@@ -604,9 +604,14 @@ impl KoroPlugin {
         let scan = save_replace_time(&lines, &logic_ctx);
 
         let mut replacements = Vec::new();
+        let mut plugin_edits = Vec::new();
         for replacement in &scan.replacements {
             if let Some(line) = lines.get(replacement.line) {
                 if line != &replacement.text {
+                    plugin_edits.push(PluginLineEdit {
+                        old: line.clone(),
+                        new: replacement.text.clone(),
+                    });
                     replacements.push(TextEdit {
                         range: line_replace_range(replacement.line as u32, line),
                         text: replacement.text.clone(),
@@ -649,13 +654,13 @@ impl KoroPlugin {
             }
         }
 
-        if config.get_bool("CheckFileChange", false) {
+        if config.get_bool("CheckFileChange", false) && !plugin_edits.is_empty() {
             self.run_repeal_change(
                 path,
-                &language_id,
                 config,
                 project.as_ref(),
                 root.as_deref(),
+                &plugin_edits,
             );
         }
         Ok(())
@@ -664,10 +669,10 @@ impl KoroPlugin {
     fn run_repeal_change(
         &self,
         path: &str,
-        language_id: &str,
         config: &Config,
         project: Option<&Project>,
         root: Option<&str>,
+        plugin_edits: &[PluginLineEdit],
     ) {
         let Some(project) = project else { return };
         let Some(root) = root else { return };
@@ -675,8 +680,13 @@ impl KoroPlugin {
             return;
         }
 
-        let diff_cmd = format!("cd {root} && git diff {path}");
-        let diff_args = vec!["diff".to_owned(), path.to_owned()];
+        let diff_args = vec![
+            "--literal-pathspecs".to_owned(),
+            "diff".to_owned(),
+            "--".to_owned(),
+            path.to_owned(),
+        ];
+        let diff_cmd = format!("cd {root} && git --literal-pathspecs diff -- {path}");
         let diff = match project.run_process("git", &diff_args, None) {
             Ok(output) if output.status == Some(0) => output.stdout,
             _ => {
@@ -685,9 +695,14 @@ impl KoroPlugin {
             }
         };
 
-        if !diff_has_non_header_change(&diff, config, path, language_id) {
-            let checkout_args = vec!["checkout".to_owned(), "--".to_owned(), path.to_owned()];
-            let checkout_cmd = format!("cd {root} && git checkout -- {path}");
+        if diff_only_contains_plugin_edits(&diff, plugin_edits) {
+            let checkout_args = vec![
+                "--literal-pathspecs".to_owned(),
+                "checkout".to_owned(),
+                "--".to_owned(),
+                path.to_owned(),
+            ];
+            let checkout_cmd = format!("cd {root} && git --literal-pathspecs checkout -- {path}");
             match project.run_process("git", &checkout_args, None) {
                 Ok(output) if output.status == Some(0) => {
                     host::log(LogLevel::Info, "koroFileHeader: file restored");

@@ -118,13 +118,13 @@ openidea-plugin check .
 可选权限：
 
 - **`ide.commands`** —— 用于在插入头部注释、更新头部字段和新建文件自动添加头部注释后调用 `file.save`。如果未授予该权限或 `file.save` 执行失败，编辑内容会保留在编辑器中，同时显示警告通知提示手动保存（`Save the file manually`）。插件不会因自身触发的保存事件而循环：在调用 `file.save` 前会记录一条一次性抑制标记，收到对应的 `FileSaved` 事件时消费该标记；如果命令执行失败则会移除该标记。
-- **`process:git`** —— 用于执行 `git config --get user.name` / `user.email`，以及在启用 `checkFileChange` 时执行 `git diff` / `git checkout --`。缺少该权限（或 git 执行失败）时，头部模板会回退为原版的错误占位文本；`CheckFileChange` 会根据诊断设置报告失败的命令，而不会还原文件。`CheckFileChange` 还要求目标文件位于包含 `.git` 的项目中。
+- **`process:git`** —— 用于执行 `git config --get user.name` / `user.email`，以及在启用 `checkFileChange` 时执行 `git --literal-pathspecs diff -- <路径>` / `git --literal-pathspecs checkout -- <路径>`（按字面路径匹配，避免文件名中的通配符匹配到其他文件）。缺少该权限（或 git 执行失败）时，头部模板会回退为原版的错误占位文本；`CheckFileChange` 会根据诊断设置报告失败的命令，而不会还原文件。`CheckFileChange` 还要求目标文件位于包含 `.git` 的项目中。
 
 ## 平台相关说明
 
 - **时区**：WASI 不提供本地时区数据库，因此时间戳按 UTC 加上 `koroFileHeader.timezoneOffsetMinutes` 进行格式化。默认值为 `480`（UTC+8，北京时间）；如需 UTC 或其他偏移，可将其设置为 `0` 或对应数值。
 - **`createFileTime`**：OpenIDEA 提供文件的修改时间戳，但不提供创建时间戳。`Date` 在可用时会使用该时间戳；如果不可用或格式化后得到 1970 年的日期，则回退为当前时间。
-- **`checkFileChange`**：仅处理原版中的单 hunk 且只有头部字段变化的场景；包含其他改动或多个 hunk 的差异会被保持不变。
+- **`checkFileChange`**：只有差异为单个文件、单个 hunk，且增删行与本次保存流程中插件实际写入的头部字段替换完全一致时，才会还原文件；包含其他改动、其他文件、多个 hunk 或非文本变更（如权限/重命名）时保持不变。插件未写入任何内容时不会执行还原。
 - **日志**：启用 `writeLog` 时，错误会写入 `koroFileHeader` 输出面板；启用 `showErrorMessage` 时，会以通知形式显示，与原版的诊断开关一致。
 
 ## 项目结构

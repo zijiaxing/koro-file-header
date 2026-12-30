@@ -716,43 +716,73 @@ pub fn throttle_allows(last_time_ms: Option<i64>, now_ms: i64, gap_ms: i64) -> b
     }
 }
 
-/// `RepealChange.checkDiff`: returns true when the diff has changes other than
-/// the three header fields (or cannot be split into exactly one hunk).
-pub fn diff_has_non_header_change(
-    diff: &str,
-    config: &Config,
-    fs_path: &str,
-    language_id: &str,
-) -> bool {
-    let split_re = Regex::new(r"(?m)@@ [+-].*@@").expect("hunk regex");
-    let parts: Vec<&str> = split_re.split(diff).collect();
-    if parts.len() != 2 {
-        return true;
+/// One line replacement applied by the plugin's save flow: the line before the
+/// edit and the exact text written in its place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PluginLineEdit {
+    pub old: String,
+    pub new: String,
+}
+
+/// Returns true only when `diff` consists of exactly the line edits that the
+/// plugin itself applied in this save flow. That requires a content-only diff
+/// for one file with a single hunk whose removed and added lines match the
+/// old and new lines of `edits` exactly (as multisets). A diff containing any
+/// other change, or an empty edit list, is never safe to revert.
+pub fn diff_only_contains_plugin_edits(diff: &str, edits: &[PluginLineEdit]) -> bool {
+    if edits.is_empty() {
+        return false;
     }
-    let names = [
-        get_special_options_key(config, fs_path, language_id, SPECIAL_LAST_EDITORS),
-        get_special_options_key(config, fs_path, language_id, SPECIAL_LAST_EDIT_TIME),
-        get_special_options_key(config, fs_path, language_id, SPECIAL_FILE_PATH),
-    ];
-    let patterns: Vec<Regex> = names
-        .iter()
-        .filter_map(|name| {
-            Regex::new(&format!(
-                "[^A-Za-z0-9_]{}[^A-Za-z0-9_]",
-                regex::escape(name)
-            ))
-            .ok()
-        })
-        .collect();
-    for line in parts[1].split(['\r', '\n']) {
-        if line.starts_with('-') || line.starts_with('+') {
-            if patterns.iter().any(|re| re.is_match(line)) {
-                continue;
+    let mut file_count = 0usize;
+    let mut hunk_count = 0usize;
+    let mut in_hunk = false;
+    let mut removed: Vec<String> = Vec::new();
+    let mut added: Vec<String> = Vec::new();
+    for line in diff.lines() {
+        if line.starts_with("diff --git ") {
+            if file_count > 0 || hunk_count > 0 {
+                return false;
             }
-            return true;
+            file_count += 1;
+            continue;
+        }
+        if line.starts_with("@@ ") {
+            if hunk_count > 0 {
+                return false;
+            }
+            hunk_count += 1;
+            in_hunk = true;
+            continue;
+        }
+        if !in_hunk {
+            // Only the ordinary headers of a content-only diff may precede
+            // the hunk. Mode changes, renames, copies, binary diffs and the
+            // like mean there are changes the plugin did not write.
+            let allowed =
+                line.starts_with("index ") || line.starts_with("--- ") || line.starts_with("+++ ");
+            if !allowed {
+                return false;
+            }
+            continue;
+        }
+        match line.as_bytes().first().copied() {
+            Some(b' ') => {}
+            Some(b'-') => removed.push(line[1..].to_owned()),
+            Some(b'+') => added.push(line[1..].to_owned()),
+            _ => return false,
         }
     }
-    false
+    if hunk_count != 1 {
+        return false;
+    }
+    let mut expected_old: Vec<&str> = edits.iter().map(|edit| edit.old.as_str()).collect();
+    let mut expected_new: Vec<&str> = edits.iter().map(|edit| edit.new.as_str()).collect();
+    removed.sort();
+    added.sort();
+    expected_old.sort_unstable();
+    expected_new.sort_unstable();
+    removed.iter().map(String::as_str).eq(expected_old)
+        && added.iter().map(String::as_str).eq(expected_new)
 }
 
 /// Finds the line containing the header Description field after insertion.
