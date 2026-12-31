@@ -24,7 +24,6 @@ optional = ["ide.commands", "process:git"]
 id = "zjx.korofileheader.insert-fileheader"
 title = "koroFileHeader: 插入文件头部注释"
 category = "koroFileHeader"
-when = "editorFocus"
 
 [[contributes.commands]]
 id = "zjx.korofileheader.insert-function-comment"
@@ -47,6 +46,18 @@ category = "koroFileHeader"
 id = "zjx.korofileheader.open-permissions"
 title = "koroFileHeader: 打开权限"
 category = "koroFileHeader"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "zjx.korofileheader.insert-fileheader"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "zjx.korofileheader.insert-fileheader"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "zjx.korofileheader.insert-fileheader"
 
 [[contributes.keymaps]]
 command = "zjx.korofileheader.insert-fileheader"

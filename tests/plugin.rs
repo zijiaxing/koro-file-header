@@ -301,6 +301,93 @@ fn insert_fileheader_command_inserts_header_saves_and_moves_cursor() {
 }
 
 #[test]
+fn insert_fileheader_from_menus_writes_selected_project_files_without_opening_them() {
+    let mock = mock_with(WITH_COMMANDS);
+    enable_git(&mock, "Alice", "alice@example.com");
+    let saves = register_file_save(&mock);
+    mock.add_file("src/a.js", "const a = 1;\n");
+    mock.add_file("src/b.ts", "export const b = 2;\n");
+    mock.open_editor(
+        "/project/src/active.py",
+        "python",
+        "print(1)\n",
+        &[(0, 0, 0, 0)],
+    );
+    let mut plugin = activate(&mock);
+    mock.select_paths(&["/project/src/a.js", "/project/src/b.ts"]);
+
+    plugin
+        .run_command(
+            "zjx.korofileheader.insert-fileheader",
+            &mock.invocation(),
+            None,
+        )
+        .unwrap();
+
+    assert_eq!(mock.editor_text(), "print(1)\n");
+    assert_eq!(saves.get(), 0);
+    let project = host::project_of("/project/src/a.js").unwrap();
+    let a = project.read_file("/project/src/a.js").unwrap();
+    assert!(a.starts_with("/*\r\n * @Author: Alice\r\n"));
+    assert!(a.contains(" * @FilePath: /project/src/a.js\r\n"));
+    assert!(a.ends_with(" */\r\nconst a = 1;\n"));
+    let b = project.read_file("/project/src/b.ts").unwrap();
+    assert!(b.starts_with("/*\r\n * @Author: Alice\r\n"));
+    assert!(b.contains(" * @FilePath: /project/src/b.ts\r\n"));
+    assert!(b.ends_with(" */\r\nexport const b = 2;\n"));
+}
+
+#[test]
+fn insert_fileheader_from_context_menu_edits_the_active_open_file() {
+    let mock = mock_with(WITH_COMMANDS);
+    enable_git(&mock, "Alice", "alice@example.com");
+    let saves = register_file_save(&mock);
+    mock.open_editor(
+        "/project/src/app.js",
+        "javascript",
+        "const a = 1;\n",
+        &[(0, 0, 0, 0)],
+    );
+    let mut plugin = activate(&mock);
+    mock.select_paths(&["/project/src/app.js"]);
+
+    plugin
+        .run_command(
+            "zjx.korofileheader.insert-fileheader",
+            &mock.invocation(),
+            None,
+        )
+        .unwrap();
+
+    let text = mock.editor_text();
+    assert!(text.starts_with("/*\r\n * @Author: Alice\r\n"));
+    assert!(text.ends_with(" */\r\nconst a = 1;\n"));
+    assert_eq!(saves.get(), 1);
+}
+
+#[test]
+fn insert_fileheader_skips_selected_directories() {
+    let mock = mock_with(WITH_COMMANDS);
+    enable_git(&mock, "Alice", "alice@example.com");
+    mock.add_dir("src/empty");
+    let mut plugin = activate(&mock);
+    mock.select_paths(&["/project/src/empty"]);
+
+    plugin
+        .run_command(
+            "zjx.korofileheader.insert-fileheader",
+            &mock.invocation(),
+            None,
+        )
+        .unwrap();
+
+    let notes = mock.notifications();
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].level, NotificationLevel::Info);
+    assert!(notes[0].body.contains("Select one or more files"));
+}
+
+#[test]
 fn insert_fileheader_without_git_permission_uses_error_placeholder() {
     let mock = mock_with(WITH_COMMANDS);
     let saves = register_file_save(&mock);

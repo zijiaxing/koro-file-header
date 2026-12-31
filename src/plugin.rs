@@ -3,7 +3,7 @@
 
 use openidea_plugin::host;
 use openidea_plugin::{
-    Context, Document, Error, Event, EventKind, FilesChanged, Invocation, LogLevel,
+    Context, Document, Error, Event, EventKind, FileKind, FilesChanged, Invocation, LogLevel,
     NotificationLevel, Plugin, Project, TextEdit, TextEditor,
 };
 use serde_json::Value;
@@ -407,28 +407,7 @@ impl KoroPlugin {
 
     // ---- commands ----
 
-    fn cmd_insert_fileheader(&mut self, ctx: &Invocation) -> Result<(), Error> {
-        let Some(editor) = ctx.editor() else {
-            return no_editor_notice();
-        };
-        let config = Config::load();
-        let path = editor.path();
-        let window_project = ctx.project();
-        let project = window_project.or_else(|| host::project_of(&path));
-        let root = project.as_ref().and_then(|p| p.root().ok());
-        let language_id = effective_language_id(&editor.language(), &path);
-        let modified = file_modified(project.as_ref(), &path);
-        let git = self.git_info(project.as_ref(), &config, true);
-        let logic_ctx = LogicCtx {
-            config: &config,
-            fs_path: &path,
-            language_id: &language_id,
-            project_root: root.as_deref(),
-            now_unix: datetime::now_unix(),
-            file_modified: modified,
-            git: &git,
-        };
-
+    fn warn_head_design(&self, config: &Config) {
         if config.get_bool("headDesign", false) {
             host::notify(
                 NotificationLevel::Warning,
@@ -437,34 +416,72 @@ impl KoroPlugin {
                  Inserting a standard header comment instead.",
             );
         }
+    }
 
-        let doc = editor.document()?;
-        let lines = split_lines(&doc.text);
-        let Some(annotation) = header_annotation(&logic_ctx, false) else {
-            return Ok(());
-        };
-        let line = clamp_insert_line(annotation.line, lines.len());
-        let edit = TextEdit {
-            range: line_insert_range(line),
-            text: annotation.text.clone(),
-        };
-        editor.apply_edits(doc.version, std::slice::from_ref(&edit))?;
+    fn cmd_insert_fileheader(&mut self, ctx: &Invocation, arg: Option<&str>) -> Result<(), Error> {
+        let config = Config::load();
+        let window_project = ctx.project();
 
-        let new_text =
-            apply_edits_to_text(&doc.text, std::slice::from_ref(&edit)).unwrap_or_default();
-        let new_lines = split_lines(&new_text);
-        if let Some(target) =
-            move_cursor_header_target(&new_lines, &annotation.text, &config, &path, &language_id)
-        {
-            if let Some(line_text) = new_lines.get(target) {
-                let cursor = cursor_at_line_end(target as u32, line_text);
-                let _ = editor.set_selections(&[cursor]);
-                let _ = editor.reveal(cursor);
+        let mut selected = ctx.selected_paths();
+        if selected.is_empty() {
+            if let Some(arg) = arg.filter(|path| is_absolute_path(path)) {
+                selected.push(arg.to_owned());
             }
         }
 
-        self.try_save_file(&path, "The file header comment was inserted.");
-        Ok(())
+        if !selected.is_empty() {
+            self.warn_head_design(&config);
+            let mut paths: Vec<String> = Vec::new();
+            for raw in &selected {
+                let path = resolve_event_path(raw, ctx);
+                if !paths.iter().any(|existing| paths_equal(existing, &path)) {
+                    paths.push(path);
+                }
+            }
+
+            let mut file_count = 0usize;
+            for path in paths {
+                let fallback_project = if window_project.is_none() {
+                    host::project_of(&path)
+                } else {
+                    None
+                };
+                let project = window_project.as_ref().or(fallback_project.as_ref());
+                let is_directory = project
+                    .and_then(|p| p.stat(&path).ok())
+                    .is_some_and(|stat| stat.kind == FileKind::Directory);
+                if is_directory {
+                    continue;
+                }
+                file_count += 1;
+                if let Err(error) =
+                    self.insert_header_for_file(&path, &config, project, None, ctx, false)
+                {
+                    report_error(&config, "fileHeader: headerAnnotation", &error.to_string());
+                }
+            }
+            if file_count == 0 {
+                host::notify(
+                    NotificationLevel::Info,
+                    "koroFileHeader",
+                    "Select one or more files to insert the file header comment.",
+                );
+            }
+            return Ok(());
+        }
+
+        let Some(editor) = ctx.editor() else {
+            return no_editor_notice();
+        };
+        self.warn_head_design(&config);
+        self.insert_header_for_file(
+            &editor.path(),
+            &config,
+            window_project.as_ref(),
+            None,
+            ctx,
+            false,
+        )
     }
 
     fn cmd_insert_function_comment(&mut self, ctx: &Invocation) -> Result<(), Error> {
@@ -753,6 +770,19 @@ impl KoroPlugin {
         changed_project: Option<&str>,
         ctx: &Invocation,
     ) -> Result<(), Error> {
+        self.insert_header_for_file(abs, config, window_project, changed_project, ctx, true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn insert_header_for_file(
+        &mut self,
+        abs: &str,
+        config: &Config,
+        window_project: Option<&Project>,
+        changed_project: Option<&str>,
+        ctx: &Invocation,
+        create: bool,
+    ) -> Result<(), Error> {
         let fallback_project = if window_project.is_none() {
             host::project_of(abs)
         } else {
@@ -786,16 +816,39 @@ impl KoroPlugin {
             let target = DocTarget::Editor(&editor);
             let doc = target.document()?;
             let lines = split_lines(&doc.text);
-            let Some(annotation) = header_annotation(&logic_ctx, true) else {
+            let Some(annotation) = header_annotation(&logic_ctx, create) else {
                 return Ok(());
             };
             let line = clamp_insert_line(annotation.line, lines.len());
             let edit = TextEdit {
                 range: line_insert_range(line),
-                text: annotation.text,
+                text: annotation.text.clone(),
             };
             target.apply(doc.version, std::slice::from_ref(&edit))?;
-            self.try_save_file(abs, "A file header comment was added to the new file.");
+            if !create {
+                let new_text =
+                    apply_edits_to_text(&doc.text, std::slice::from_ref(&edit)).unwrap_or_default();
+                let new_lines = split_lines(&new_text);
+                if let Some(target_line) = move_cursor_header_target(
+                    &new_lines,
+                    &annotation.text,
+                    config,
+                    abs,
+                    &language_id,
+                ) {
+                    if let Some(line_text) = new_lines.get(target_line) {
+                        let cursor = cursor_at_line_end(target_line as u32, line_text);
+                        let _ = editor.set_selections(&[cursor]);
+                        let _ = editor.reveal(cursor);
+                    }
+                }
+            }
+            let reason = if create {
+                "A file header comment was added to the new file."
+            } else {
+                "The file header comment was inserted."
+            };
+            self.try_save_file(abs, reason);
             return Ok(());
         }
 
@@ -806,7 +859,7 @@ impl KoroPlugin {
         };
         let text = project.read_file(abs)?;
         let lines = split_lines(&text);
-        let Some(annotation) = header_annotation(&logic_ctx, true) else {
+        let Some(annotation) = header_annotation(&logic_ctx, create) else {
             return Ok(());
         };
         let line = clamp_insert_line(annotation.line, lines.len());
@@ -843,7 +896,7 @@ impl Plugin for KoroPlugin {
         &mut self,
         id: &str,
         ctx: &Invocation,
-        _arg: Option<&str>,
+        arg: Option<&str>,
     ) -> Result<Option<String>, Error> {
         match id {
             "zjx.korofileheader.open-settings" => {
@@ -856,7 +909,7 @@ impl Plugin for KoroPlugin {
             }
             "zjx.korofileheader.insert-fileheader" => {
                 let config = Config::load();
-                if let Err(error) = self.cmd_insert_fileheader(ctx) {
+                if let Err(error) = self.cmd_insert_fileheader(ctx, arg) {
                     report_error(&config, "fileHeader: headerAnnotation", &error.to_string());
                 }
                 Ok(None)

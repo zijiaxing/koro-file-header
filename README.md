@@ -6,7 +6,7 @@
 
 已包含：
 
-- **文件头部注释**（`zjx.korofileheader.insert-fileheader`）：按照原版的注释符号、语言、特殊字段、对齐、文件路径模式、前后追加内容以及 `headInsertLine` 规则，插入内置模板或自定义模板的头部注释。
+- **文件头部注释**（`zjx.korofileheader.insert-fileheader`）：按照原版的注释符号、语言、特殊字段、对齐、文件路径模式、前后追加内容以及 `headInsertLine` 规则，插入内置模板或自定义模板的头部注释。该命令同时出现在编辑器、编辑器标签页和项目文件列表的右键菜单中；从项目文件列表执行时会直接处理选中的文件，不会在编辑器中打开它们。
 - **函数注释**（`zjx.korofileheader.insert-function-comment`）：根据光标处模板生成函数注释，并支持 JavaScript/TypeScript、Java、Python、Go、C、C++、Rust、PHP 和 Solidity 系列的参数提取。
 - **保存时更新**：保存文件时刷新已有头部注释中的 `LastEditors`、`LastEditTime` 和 `FilePath`，遵循 `throttleTime` 节流设置，并为符合条件的文件自动添加头部注释。
 - **新建文件头部注释**（`createHeader`）：IDE 报告新建文件时，根据自动添加的白名单/黑名单决定是否插入头部注释；文件未在编辑器中打开时直接写入项目文件，不会在编辑器中打开该文件。
@@ -20,13 +20,15 @@
 
 ## 命令与快捷键
 
-| 命令 | 默认快捷键 | 说明 |
-| --- | --- | --- |
-| `zjx.korofileheader.insert-fileheader` | `Ctrl+Meta+I` | 插入头部注释并保存文档。 |
-| `zjx.korofileheader.insert-function-comment` | `Ctrl+Meta+T` | 插入函数注释；不会自动保存（与原版一致）。 |
-| `zjx.korofileheader.cursor-to-next-line-end` | `Alt+Y`（macOS 为 `Meta+Y`） | 将光标移动到下一行末尾。 |
-| `zjx.korofileheader.open-settings` | — | 打开插件设置。 |
-| `zjx.korofileheader.open-permissions` | — | 打开插件权限页面。 |
+| 命令 | Windows / Linux 菜单显示快捷键 | macOS 菜单显示快捷键 | 说明 |
+| --- | --- | --- | --- |
+| `zjx.korofileheader.insert-fileheader` | `Ctrl+Meta+I`（Meta 即 Win 键） | `⌃⌘I`（即 Ctrl+Meta+I） | 插入头部注释并保存文档；也可在编辑器、编辑器标签页和项目文件列表的右键菜单中执行，右键菜单会显示当前系统对应的快捷键。 |
+| `zjx.korofileheader.insert-function-comment` | `Ctrl+Meta+T`（Meta 即 Win 键） | `⌃⌘T`（即 Ctrl+Meta+T） | 插入函数注释；不会自动保存（与原版一致）。 |
+| `zjx.korofileheader.cursor-to-next-line-end` | `Alt+Y` | `⌘Y`（即 Meta+Y） | 将光标移动到下一行末尾。 |
+| `zjx.korofileheader.open-settings` | — | — | 打开插件设置。 |
+| `zjx.korofileheader.open-permissions` | — | — | 打开插件权限页面。 |
+
+右键菜单中的快捷键由 OpenIDEA 根据命令当前的主按键映射自动显示：Windows/Linux 原样显示修饰键名称，macOS 使用符号（`⌃` 为 Ctrl、`⌘` 为 Meta）。OpenIDEA 的按键语法只支持 `Ctrl`、`Alt`、`Shift`、`Meta`，不支持 `Win` 修饰键；在 Windows 上 `Meta` 对应的物理按键就是 Win 键，因此菜单中显示为 `Ctrl+Meta+I`。默认键位若与当前键位方案冲突会被 OpenIDEA 丢弃，此时可在键位设置中手动重新绑定。
 
 ## 构建与测试
 
